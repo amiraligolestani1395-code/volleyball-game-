@@ -1,0 +1,287 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>والیبال هوشمند</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10243b;color:white;
+ font-family:Tahoma,Arial;text-align:center;
+}
+h1{color:#ffe36e;margin:16px 0 5px}
+#score{font-size:25px;margin:12px}
+canvas{
+ width:96%;max-width:850px;
+ background:#a8e7ff;border:4px solid white;
+ border-radius:12px;touch-action:none;
+}
+#controls{
+ display:flex;justify-content:center;
+ gap:12px;flex-wrap:wrap;margin:16px;
+}
+button{
+ border:0;border-radius:14px;
+ padding:16px 22px;font-size:19px;
+ background:#ffcf35;color:#17283b;
+ font-weight:bold;touch-action:none;
+}
+#message{color:#ffe36e;font-size:17px;margin:12px}
+</style>
+</head>
+<body>
+
+<h1>🏐 والیبال هوشمند</h1>
+<div id="score">شما: ۰ | هوش مصنوعی: ۰</div>
+
+<canvas id="game" width="800" height="450"></canvas>
+
+<div id="message">برای شروع، دکمه شروع را بزن!</div>
+
+<div id="controls">
+<button id="left">◀ چپ</button>
+<button id="jump">⬆ پرش</button>
+<button id="right">راست ▶</button>
+<button id="hit">🏐 ضربه</button>
+<button id="start">شروع بازی</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const scoreText=document.getElementById("score");
+const message=document.getElementById("message");
+
+const floor=390, netX=400;
+let player={x:170,y:350,vy:0};
+let ai={x:630,y:350,vy:0};
+let ball={x:200,y:260,vx:4,vy:-3};
+let keys={left:false,right:false};
+let score=0,aiScore=0;
+let running=false,gameStarted=false;
+
+function resetBall(){
+ ball.x=player.x+35;
+ ball.y=player.y-75;
+ ball.vx=4;
+ ball.vy=-5;
+}
+
+function startGame(){
+ score=0;aiScore=0;
+ player.x=170;player.y=350;
+ ai.x=630;ai.y=350;
+ resetBall();
+ running=true;
+ gameStarted=true;
+ message.textContent="بازی شروع شد! توپ را به زمین حریف بفرست.";
+ updateScore();
+}
+
+function updateScore(){
+ scoreText.textContent="شما: "+score+" | هوش مصنوعی: "+aiScore;
+}
+
+function drawCourt(){
+ ctx.fillStyle="#a8e7ff";
+ ctx.fillRect(0,0,800,450);
+
+ ctx.fillStyle="#eac18b";
+ ctx.fillRect(0,floor,800,60);
+
+ ctx.strokeStyle="white";
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(0,floor);
+ ctx.lineTo(800,floor);
+ ctx.stroke();
+
+ ctx.fillStyle="#ffffff";
+ ctx.fillRect(netX-5,190,10,200);
+ ctx.fillRect(netX-18,185,36,8);
+
+ ctx.strokeStyle="#ffffff";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.moveTo(netX-4,205);
+ ctx.lineTo(netX+4,205);
+ ctx.stroke();
+}
+
+function drawPlayer(p,color,label){
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.arc(p.x,p.y-35,22,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillRect(p.x-17,p.y-15,34,45);
+
+ ctx.strokeStyle=color;
+ ctx.lineWidth=9;
+ ctx.beginPath();
+ ctx.moveTo(p.x-10,p.y+25);
+ ctx.lineTo(p.x-17,p.y+38);
+ ctx.moveTo(p.x+10,p.y+25);
+ ctx.lineTo(p.x+17,p.y+38);
+ ctx.stroke();
+
+ ctx.fillStyle="#17283b";
+ ctx.font="16px Tahoma";
+ ctx.textAlign="center";
+ ctx.fillText(label,p.x,p.y+65);
+}
+
+function drawBall(){
+ ctx.fillStyle="#ffcf24";
+ ctx.beginPath();
+ ctx.arc(ball.x,ball.y,15,0,Math.PI*2);
+ ctx.fill();
+ ctx.strokeStyle="white";
+ ctx.lineWidth=3;
+ ctx.stroke();
+}
+
+function movePlayer(){
+ if(keys.left)player.x-=5;
+ if(keys.right)player.x+=5;
+
+ player.x=Math.max(25,Math.min(365,player.x));
+
+ player.y+=player.vy;
+ player.vy+=0.7;
+
+ if(player.y>350){
+  player.y=350;
+  player.vy=0;
+ }
+}
+
+function moveAI(){
+ let target=ball.x;
+ if(ball.x>netX){
+  if(ai.x<target-15)ai.x+=3.2;
+  if(ai.x>target+15)ai.x-=3.2;
+ }
+ ai.x=Math.max(435,Math.min(775,ai.x));
+
+ ai.y+=ai.vy;
+ ai.vy+=0.7;
+ if(ai.y>350){
+  ai.y=350;
+  ai.vy=0;
+ }
+}
+
+function hitBall(p,direction){
+ let distance=Math.hypot(ball.x-p.x,ball.y-(p.y-35));
+ if(distance<100){
+  ball.vx=direction*(6+Math.random()*2);
+  ball.vy=-9-Math.random()*3;
+ }
+}
+
+function updateBall(){
+ ball.x+=ball.vx;
+ ball.y+=ball.vy;
+ ball.vy+=0.28;
+
+ if(ball.x<15||ball.x>785)ball.vx*=-1;
+
+ // برخورد با تور
+ if(Math.abs(ball.x-netX)<17 && ball.y>190){
+  ball.vx*=-0.8;
+  ball.x+=ball.vx*2;
+ }
+
+ // برخورد با بازیکن
+ for(let p of [player,ai]){
+  if(Math.hypot(ball.x-p.x,ball.y-(p.y-35))<37){
+   ball.vy=-Math.abs(ball.vy)-2;
+   ball.vx+=(ball.x-p.x)*0.12;
+  }
+ }
+
+ // افتادن توپ
+ if(ball.y>floor-10){
+  if(ball.x<netX){
+   aiScore++;
+   message.textContent="این امتیاز برای هوش مصنوعی شد!";
+  }else{
+   score++;
+   message.textContent="آفرین! شما امتیاز گرفتید!";
+  }
+
+  updateScore();
+
+  if(score>=5||aiScore>=5){
+   running=false;
+   message.textContent=score>aiScore?
+   "🏆 شما برنده شدید!":"هوش مصنوعی برنده شد! دوباره تلاش کن.";
+   return;
+  }
+
+  ball.x=player.x;
+  ball.y=250;
+  ball.vx=0;
+  ball.vy=0;
+  setTimeout(()=>{
+   if(running)resetBall();
+  },700);
+ }
+}
+
+function draw(){
+ drawCourt();
+ drawPlayer(player,"#1769d2","شما");
+ drawPlayer(ai,"#e74c3c","هوش مصنوعی");
+ drawBall();
+}
+
+function loop(){
+ if(running){
+  movePlayer();
+  moveAI();
+  updateBall();
+
+  // تلاش هوش مصنوعی برای ضربه
+  if(ball.x>netX && Math.hypot(ball.x-ai.x,ball.y-(ai.y-35))<65){
+   hitBall(ai,-1);
+  }
+ }
+ draw();
+ requestAnimationFrame(loop);
+}
+
+function control(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  if(key==="jump"){
+   if(player.y>=350)player.vy=-12;
+  }else if(key==="hit"){
+   hitBall(player,1);
+  }else{
+   keys[key]=true;
+  }
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(event=>{
+  b.addEventListener(event,()=>{
+   if(key==="left"||key==="right")keys[key]=false;
+  });
+ });
+}
+
+control("left","left");
+control("right","right");
+control("jump","jump");
+control("hit","hit");
+
+document.getElementById("start").onclick=startGame;
+
+loop();
+</script>
+</body>
+  </html>
+  
